@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL", 
         "postgresql://postgres:postgrespassword@localhost:5433/identity_atlas"
-    )
+    ).replace("postgres://", "postgresql://")
     REDIS_URL: str = os.getenv(
         "REDIS_URL", 
         "redis://localhost:6379/0"

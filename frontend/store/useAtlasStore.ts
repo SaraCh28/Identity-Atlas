@@ -1,0 +1,384 @@
+import { create } from "zustand";
+import { authApi, ingestApi, atlasApi } from "@/lib/api";
+
+interface User {
+  id: string;
+  name: string;
+  email: string;
+}
+
+interface Interest {
+  id: string;
+  name: string;
+  type: "music" | "anime" | "movie";
+}
+
+interface Coordinate {
+  x: number;
+  y: number;
+  z: number;
+  cluster_id: number;
+}
+
+interface Cluster {
+  cluster_id: number;
+  name: string;
+  description: string;
+  centroid: { x: number; y: number; z: number };
+  items: string[];
+  themes?: string[];
+  explainability?: string;
+  bridge_comment?: string;
+  nucleus?: {
+    id: string;
+    name: string;
+    type: string;
+    similarity: number;
+  };
+  bridge?: {
+    item1: { id: string; name: string; type: string };
+    item2: { id: string; name: string; type: string };
+    similarity: number;
+  };
+}
+
+interface AtlasData {
+  user_id: string;
+  interests: Interest[];
+  user_embedding: number[];
+  coordinates: Record<string, Coordinate>;
+  clusters: Record<string, Cluster>;
+}
+
+interface ClusterContext {
+  name: string;
+  themes: string[];
+  description?: string;
+}
+
+interface AtlasStore {
+  user: User | null;
+  token: string | null;
+  spotifyArtists: string[];
+  anilistUsername: string;
+  letterboxdUsername: string;
+  
+  atlasData: AtlasData | null;
+  isGenerating: boolean;
+  generationStep: number;
+  generationStatus: string;
+  
+  selectedNodeId: string | null;
+  selectedClusterId: string | null;
+  recommendations: any[];
+  recommendationsLoading: boolean;
+  searchQuery: string;
+
+  // Discovery (hybrid recommendation) state
+  discoveryNarrative: string | null;
+  clusterContext: ClusterContext | null;
+  
+  geminiKey: string | null;
+  showLearnPanel: boolean;
+  
+  // Actions
+  loginGuest: (username: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, name: string) => Promise<void>;
+  loginGoogle: (email: string, name: string, googleId: string) => Promise<void>;
+  logout: () => void;
+  setSpotifyArtists: (artists: string[]) => void;
+  setAnilistUsername: (username: string) => void;
+  setLetterboxdUsername: (username: string) => void;
+  setSelectedNodeId: (id: string | null) => void;
+  setSelectedClusterId: (id: string | null) => void;
+  setSearchQuery: (query: string) => void;
+  setGeminiKey: (key: string | null) => void;
+  setShowLearnPanel: (show: boolean) => void;
+  
+  loadLatestAtlas: () => Promise<boolean>;
+  generateAtlas: () => Promise<void>;
+  fetchRecommendations: (name: string, type: string) => Promise<void>;
+  fetchDiscovery: (name: string, type: string) => Promise<void>;
+  loadPresetProfile: (presetType: "cyberpunk" | "indie" | "fantasy") => Promise<void>;
+}
+
+export const useAtlasStore = create<AtlasStore>((set, get) => ({
+  user: null,
+  token: typeof window !== "undefined" ? localStorage.getItem("atlas_token") : null,
+  spotifyArtists: [],
+  anilistUsername: "",
+  letterboxdUsername: "",
+  
+  atlasData: null,
+  isGenerating: false,
+  generationStep: 0,
+  generationStatus: "",
+  
+  selectedNodeId: null,
+  selectedClusterId: null,
+  recommendations: [],
+  recommendationsLoading: false,
+  searchQuery: "",
+
+  discoveryNarrative: null,
+  clusterContext: null,
+
+  showLearnPanel: false,
+  
+  geminiKey: typeof window !== "undefined" ? localStorage.getItem("atlas_gemini_key") : null,
+  setGeminiKey: (key) => {
+    if (key) {
+      localStorage.setItem("atlas_gemini_key", key);
+    } else {
+      localStorage.removeItem("atlas_gemini_key");
+    }
+    set({ geminiKey: key });
+  },
+
+  loginGuest: async (username: string) => {
+    try {
+      const data = await authApi.loginGuest(username);
+      localStorage.setItem("atlas_token", data.access_token);
+      set({
+        token: data.access_token,
+        user: data.user,
+      });
+      // Try to load any existing Atlas right after login
+      await get().loadLatestAtlas();
+    } catch (error) {
+      console.error("Guest login failed:", error);
+      throw error;
+    }
+  },
+
+  login: async (email, password) => {
+    try {
+      const data = await authApi.login(email, password);
+      localStorage.setItem("atlas_token", data.access_token);
+      set({
+        token: data.access_token,
+        user: data.user,
+      });
+      await get().loadLatestAtlas();
+    } catch (error) {
+      console.error("Login failed:", error);
+      throw error;
+    }
+  },
+
+  register: async (email, password, name) => {
+    try {
+      const data = await authApi.register(email, password, name);
+      localStorage.setItem("atlas_token", data.access_token);
+      set({
+        token: data.access_token,
+        user: data.user,
+      });
+      await get().loadLatestAtlas();
+    } catch (error) {
+      console.error("Registration failed:", error);
+      throw error;
+    }
+  },
+
+  loginGoogle: async (email, name, googleId) => {
+    try {
+      const data = await authApi.loginGoogle(email, name, googleId);
+      localStorage.setItem("atlas_token", data.access_token);
+      set({
+        token: data.access_token,
+        user: data.user,
+      });
+      await get().loadLatestAtlas();
+    } catch (error) {
+      console.error("Google login failed:", error);
+      throw error;
+    }
+  },
+
+  logout: () => {
+    localStorage.removeItem("atlas_token");
+    set({
+      token: null,
+      user: null,
+      atlasData: null,
+      spotifyArtists: [],
+      anilistUsername: "",
+      letterboxdUsername: "",
+      selectedNodeId: null,
+      selectedClusterId: null,
+      recommendations: [],
+    });
+  },
+
+  setSpotifyArtists: (artists) => set({ spotifyArtists: artists }),
+  setAnilistUsername: (username) => set({ anilistUsername: username }),
+  setLetterboxdUsername: (username) => set({ letterboxdUsername: username }),
+  
+  setSelectedNodeId: (id) => {
+    set({ selectedNodeId: id, discoveryNarrative: null, clusterContext: null });
+    if (id) {
+      const interest = get().atlasData?.interests.find((item) => item.id === id);
+      if (interest) {
+        get().fetchDiscovery(interest.name, interest.type);
+      }
+    } else {
+      set({ recommendations: [], discoveryNarrative: null, clusterContext: null });
+    }
+  },
+  
+  setSelectedClusterId: (id) => set({ selectedClusterId: id }),
+  setSearchQuery: (query) => set({ searchQuery: query }),
+  setShowLearnPanel: (show) => set({ showLearnPanel: show }),
+
+  loadLatestAtlas: async () => {
+    try {
+      const response = await atlasApi.getLatest();
+      if (response.exists) {
+        set({ atlasData: response.data });
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error("Failed to load latest atlas:", error);
+      return false;
+    }
+  },
+
+  fetchRecommendations: async (name, type) => {
+    set({ recommendationsLoading: true });
+    try {
+      const response = await atlasApi.getRecommendations(name, type);
+      set({ recommendations: response.recommendations });
+    } catch (error) {
+      console.error("Failed to load recommendations:", error);
+    } finally {
+      set({ recommendationsLoading: false });
+    }
+  },
+
+  fetchDiscovery: async (name, type) => {
+    set({ recommendationsLoading: true, discoveryNarrative: null, clusterContext: null });
+    try {
+      const response = await atlasApi.getDiscovery(name, type);
+      set({
+        recommendations: response.recommendations || [],
+        discoveryNarrative: response.narrative || null,
+        clusterContext: response.cluster_context || null,
+      });
+    } catch (error) {
+      console.error("Failed to load discovery:", error);
+      // Fallback to basic recommendations
+      try {
+        const response = await atlasApi.getRecommendations(name, type);
+        set({ recommendations: response.recommendations || [] });
+      } catch (e) {
+        console.error("Fallback recommendations also failed:", e);
+      }
+    } finally {
+      set({ recommendationsLoading: false });
+    }
+  },
+
+  generateAtlas: async () => {
+    set({ isGenerating: true, generationStep: 1, generationStatus: "Ingesting taste profile..." });
+    
+    try {
+      // 1. Submit Tastes to Backend
+      const { spotifyArtists, anilistUsername, letterboxdUsername } = get();
+      
+      const ingestPromises = [];
+      
+      if (spotifyArtists.length > 0) {
+        ingestPromises.push(ingestApi.connectMockSpotify(spotifyArtists));
+      }
+      
+      if (anilistUsername.trim()) {
+        ingestPromises.push(ingestApi.connectAniList(anilistUsername.trim()));
+      }
+      
+      if (letterboxdUsername.trim()) {
+        ingestPromises.push(ingestApi.connectLetterboxd(letterboxdUsername.trim()));
+      }
+      
+      if (ingestPromises.length === 0) {
+        throw new Error("Please connect at least one source (Spotify artists, AniList, or Letterboxd) before generating!");
+      }
+      
+      // Run all ingest connections in parallel — use allSettled so one failure (e.g. bad Letterboxd username)
+      // doesn't block the others from succeeding.
+      const ingestResults = await Promise.allSettled(ingestPromises);
+      
+      // Check if ALL sources failed
+      const allFailed = ingestResults.every((r) => r.status === "rejected");
+      if (allFailed) {
+        const firstError = ingestResults[0] as PromiseRejectedResult;
+        throw new Error(
+          firstError.reason?.response?.data?.detail ||
+          "All taste sources failed to connect. Please check your usernames."
+        );
+      }
+      
+      // Warn about partial failures
+      const failed = ingestResults.filter((r) => r.status === "rejected");
+      if (failed.length > 0) {
+        console.warn(`${failed.length} source(s) failed to connect, continuing with available data.`);
+      }
+      
+      // Artificial delay for futuristic visualization
+      await new Promise((r) => setTimeout(r, 1000));
+      
+      // 2. Generate embeddings
+      set({ generationStep: 2, generationStatus: "Embedding items with SentenceTransformers..." });
+      await new Promise((r) => setTimeout(r, 1200));
+      
+      // 3. Project to 3D
+      set({ generationStep: 3, generationStatus: "Applying UMAP dimensionality reduction (384D -> 3D)..." });
+      await new Promise((r) => setTimeout(r, 1200));
+      
+      // 4. Clustering & Insights
+      set({ generationStep: 4, generationStatus: "Clustering tastes & generating AI insights..." });
+      const atlasResponse = await atlasApi.generate();
+      
+      // 5. Finished
+      set({ generationStep: 5, generationStatus: "Initializing 3D Universe..." });
+      await new Promise((r) => setTimeout(r, 800));
+      
+      set({
+        atlasData: atlasResponse,
+        isGenerating: false,
+        generationStep: 0,
+        generationStatus: "",
+      });
+    } catch (error: any) {
+      console.error("Generation failed:", error);
+      set({ isGenerating: false, generationStep: 0, generationStatus: "" });
+      alert(error.response?.data?.detail || error.message || "Failed to generate Identity Atlas.");
+    }
+  },
+
+  loadPresetProfile: async (presetType) => {
+    // Presets use Spotify mock only — no AniList/Letterboxd to avoid external API failures.
+    // Each preset populates a curated list of artists that go through the full ML embedding pipeline.
+    if (presetType === "cyberpunk") {
+      set({
+        spotifyArtists: ["Daft Punk", "Justice", "Kavinsky", "Gesaffelstein", "Perturbator", "Carpenter Brut", "The Weeknd", "M83", "MGMT"],
+        anilistUsername: "",
+        letterboxdUsername: "",
+      });
+    } else if (presetType === "indie") {
+      set({
+        spotifyArtists: ["Tame Impala", "Radiohead", "The Strokes", "Arctic Monkeys", "Phoebe Bridgers", "Mitski", "Bon Iver", "Gorillaz", "Lana Del Rey", "Wallows"],
+        anilistUsername: "",
+        letterboxdUsername: "",
+      });
+    } else if (presetType === "fantasy") {
+      set({
+        spotifyArtists: ["The Weeknd", "Travis Scott", "SZA", "Kendrick Lamar", "Tyler, The Creator", "Frank Ocean", "Post Malone", "Drake", "Metro Boomin"],
+        anilistUsername: "",
+        letterboxdUsername: "",
+      });
+    }
+  },
+}));

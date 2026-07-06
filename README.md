@@ -7,7 +7,8 @@
 
 # ✦ Identity Atlas
 
-**Map your music, anime, and cinema tastes into an interactive 3D WebGL constellation — powered by real ML embeddings, not random positions.**
+**Map your music, anime, and cinema tastes into an interactive 3D WebGL constellation — powered by real ML embeddings, not random positions.
+live at : https://identity-atlas.vercel.app**
 
 Identity Atlas ingests your cultural preferences from **Spotify**, **AniList**, and **Letterboxd**, converts them into 384-dimensional sentence embeddings, projects them into 3D space with UMAP, clusters them with HDBSCAN, and renders the result as a navigable star-field with a hybrid recommendation engine — all wrapped in a premium dark-gold glassmorphism UI.
 

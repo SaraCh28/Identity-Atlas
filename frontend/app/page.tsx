@@ -10,6 +10,7 @@ import { LeftPanel } from "@/components/hud/LeftPanel";
 import { RightPanel } from "@/components/hud/RightPanel";
 import { PipelineOverlay } from "@/components/hud/PipelineOverlay";
 import { LearnPanel } from "@/components/hud/LearnPanel";
+import { ReplayController } from "@/components/hud/ReplayController";
 
 // Lazy-load R3F Canvas to prevent Next.js SSR WebGL compilation exceptions
 const AtlasCanvas = dynamic(() => import("@/components/3d/AtlasCanvas"), {
@@ -56,7 +57,7 @@ export default function Home() {
         </div>
 
         {/* Side Panels */}
-        <div className="flex-1 flex justify-between items-center py-4 w-full h-[calc(100%-8rem)] overflow-hidden">
+        <div className="flex-1 flex justify-between items-center py-4 w-full h-[calc(100%-14rem)] overflow-hidden">
           {/* Left Panel: Profile and Clusters */}
           <div className="pointer-events-auto h-full flex items-center">
             <LeftPanel />
@@ -66,6 +67,11 @@ export default function Home() {
           <div className="pointer-events-auto h-full flex items-center">
             <RightPanel />
           </div>
+        </div>
+
+        {/* Replay Controls at the bottom */}
+        <div className="w-full flex justify-center mt-auto">
+          <ReplayController />
         </div>
       </div>
 

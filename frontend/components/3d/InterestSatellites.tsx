@@ -16,28 +16,38 @@ import { Html } from "@react-three/drei";
  * - Richer tooltip with cluster membership context
  */
 export function InterestSatellites() {
-  const { atlasData, selectedNodeId, setSelectedNodeId, setSelectedClusterId, searchQuery } = useAtlasStore();
+  const { atlasData, selectedNodeId, setSelectedNodeId, setSelectedClusterId, searchQuery, replayStep } = useAtlasStore();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   // Store refs per interest for individual twinkling
   const meshRefs = useRef<Record<string, THREE.Mesh | null>>({});
   const matRefs = useRef<Record<string, THREE.MeshStandardMaterial | null>>({});
 
+  // Filter interests based on current replay step
+  const visibleInterests = useMemo(() => {
+    if (!atlasData?.interests) return [];
+    return atlasData.interests.filter((interest) => {
+      if (replayStep === 0) return false;
+      if (replayStep === 1) return interest.type === "music";
+      if (replayStep === 2) return interest.type === "music" || interest.type === "anime";
+      return true; // Step 3+ contains music, anime, and movie
+    });
+  }, [atlasData?.interests, replayStep]);
+
   // Pre-compute random phase offsets for twinkling (stable per render)
   const phaseOffsets = useMemo(() => {
-    if (!atlasData?.interests) return {};
     const offsets: Record<string, number> = {};
-    atlasData.interests.forEach((interest, idx) => {
+    visibleInterests.forEach((interest, idx) => {
       offsets[interest.id] = idx * 0.7853 + Math.random() * Math.PI;
     });
     return offsets;
-  }, [atlasData?.interests]);
+  }, [visibleInterests]);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    if (!atlasData?.interests) return;
+    if (!visibleInterests.length) return;
 
-    atlasData.interests.forEach((interest) => {
+    visibleInterests.forEach((interest) => {
       const mat = matRefs.current[interest.id];
       if (!mat) return;
 
@@ -54,7 +64,7 @@ export function InterestSatellites() {
 
   if (!atlasData || !atlasData.coordinates) return null;
 
-  const interests = atlasData.interests;
+  const interests = visibleInterests;
   const coordinates = atlasData.coordinates;
   const clusters = atlasData.clusters || {};
 

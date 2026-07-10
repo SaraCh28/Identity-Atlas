@@ -12,7 +12,7 @@ import { useAtlasStore } from "@/store/useAtlasStore";
  * Lines fade when a different cluster is selected, highlighting the active constellation.
  */
 export function ConstellationLines() {
-  const { atlasData, selectedClusterId } = useAtlasStore();
+  const { atlasData, selectedClusterId, replayStep } = useAtlasStore();
 
   const lineSegments = useMemo(() => {
     if (!atlasData?.clusters || !atlasData?.coordinates) return [];
@@ -48,7 +48,7 @@ export function ConstellationLines() {
     }).filter(Boolean);
   }, [atlasData]);
 
-  if (!atlasData) return null;
+  if (!atlasData || replayStep < 5) return null;
 
   return (
     <group>

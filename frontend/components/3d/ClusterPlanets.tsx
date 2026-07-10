@@ -7,7 +7,7 @@ import { useAtlasStore } from "@/store/useAtlasStore";
 import { Html } from "@react-three/drei";
 
 export function ClusterPlanets() {
-  const { atlasData, selectedClusterId, setSelectedClusterId, setSelectedNodeId } = useAtlasStore();
+  const { atlasData, selectedClusterId, setSelectedClusterId, setSelectedNodeId, replayStep } = useAtlasStore();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const groupRef = useRef<THREE.Group>(null);
@@ -30,7 +30,7 @@ export function ClusterPlanets() {
     }
   });
 
-  if (!atlasData || !atlasData.clusters) return null;
+  if (!atlasData || !atlasData.clusters || replayStep < 4) return null;
 
   const clusters = Object.values(atlasData.clusters);
 

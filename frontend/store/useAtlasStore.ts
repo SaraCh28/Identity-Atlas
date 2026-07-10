@@ -80,6 +80,11 @@ interface AtlasStore {
   
   geminiKey: string | null;
   showLearnPanel: boolean;
+
+  // Replay State
+  replayStep: number;
+  replayPlaying: boolean;
+  replaySpeed: number;
   
   // Actions
   loginGuest: (username: string) => Promise<void>;
@@ -95,6 +100,13 @@ interface AtlasStore {
   setSearchQuery: (query: string) => void;
   setGeminiKey: (key: string | null) => void;
   setShowLearnPanel: (show: boolean) => void;
+  
+  // Replay Actions
+  startReplay: () => void;
+  pauseReplay: () => void;
+  resetReplay: () => void;
+  setReplayStep: (step: number) => void;
+  setReplaySpeed: (speed: number) => void;
   
   loadLatestAtlas: () => Promise<boolean>;
   generateAtlas: () => Promise<void>;
@@ -125,6 +137,11 @@ export const useAtlasStore = create<AtlasStore>((set, get) => ({
   clusterContext: null,
 
   showLearnPanel: false,
+
+  // Replay State
+  replayStep: 6, // Default to complete state so everything is visible initially
+  replayPlaying: false,
+  replaySpeed: 1,
   
   geminiKey: typeof window !== "undefined" ? localStorage.getItem("atlas_gemini_key") : null,
   setGeminiKey: (key) => {
@@ -231,6 +248,12 @@ export const useAtlasStore = create<AtlasStore>((set, get) => ({
   setSelectedClusterId: (id) => set({ selectedClusterId: id }),
   setSearchQuery: (query) => set({ searchQuery: query }),
   setShowLearnPanel: (show) => set({ showLearnPanel: show }),
+  
+  startReplay: () => set({ replayPlaying: true }),
+  pauseReplay: () => set({ replayPlaying: false }),
+  resetReplay: () => set({ replayStep: 0, replayPlaying: false }),
+  setReplayStep: (step) => set({ replayStep: step }),
+  setReplaySpeed: (speed) => set({ replaySpeed: speed }),
 
   loadLatestAtlas: async () => {
     try {

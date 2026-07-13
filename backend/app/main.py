@@ -4,7 +4,7 @@ from .config import settings
 from .db import init_db
 from .redis_cache import redis_cache
 from .vector_db import vector_db
-from .routers import auth, ingest, atlas
+from .routers import auth, ingest, atlas, dna
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -50,3 +50,5 @@ def read_root():
 app.include_router(auth.router)
 app.include_router(ingest.router)
 app.include_router(atlas.router)
+app.include_router(dna.router)
+

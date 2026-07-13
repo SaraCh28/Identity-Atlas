@@ -1,58 +1,45 @@
 # Identity Atlas — Intelligence Upgrade Implementation Plan
 
-## Goal
-
-Add 6 features that make the system fundamentally *smarter* — not just more UI. Each feature introduces a new ML or data concept that demonstrates real engineering depth.
+This plan details the implementation of 6 advanced features designed to make Identity Atlas fundamentally smarter, demonstrating deep engineering and machine learning concepts.
 
 ---
 
 ## Scope
 
-The 10-feature wishlist is filtered to the 6 that are:
-- **Buildable** with the existing stack (no new infrastructure except one new DB table per feature)
-- **Unique** — things interviewers haven't seen
-- **Layered** — each feature builds on the ML pipeline already in place
+We will implement the following 6 features in an iterative, step-by-step fashion. Each feature is designed to be independently deployable, layering on top of the existing relational database, vector search index (Qdrant), and R3F-based frontend.
 
-| # | Feature | Tier | Why It's Here |
+| Phase | Feature | Tier | Main Technologies |
 |---|---|---|---|
-| 1 | **Identity Evolution Timeline** | 1 | Temporal analysis — rare in portfolios |
-| 2 | **AI Chat with Atlas (RAG)** | 1 | RAG over personal vector data — resume highlight |
-| 3 | **Cross-Medium Semantic Graph** | 1 | Extends existing bridges into a full knowledge graph |
-| 4 | **Identity DNA Dimensions** | 3 | Unique psychographic scoring from cluster data |
-| 5 | **Atlas Replay Animation** | 3 | Demo-worthy visual storytelling |
-| 6 | **Counterfactual Atlas** | Unique | Nothing like it exists in portfolio projects |
-
-**Deferred to later (not in this plan):**
-- Community Discovery (requires many active users)
-- Full Knowledge Graph DB (neo4j adds infra complexity)
-- Multi-Level Embeddings (can be layered after Tier 1)
-- Export PDF (nice-to-have, not intelligence)
+| 1 | **Atlas Replay Animation** | 3 | React Three Fiber, Zustand animations |
+| 2 | **Identity DNA Dimensions** | 3 | Heuristic text processing, radar charts, SVG |
+| 3 | **Identity Evolution Timeline** | 1 | PostgreSQL database storage, comparison algorithms |
+| 4 | **Cross-Medium Semantic Graph** | 1 | Qdrant vector retrieval, `@react-three/drei` Line rendering |
+| 5 | **AI Chat with Atlas (RAG)** | 1 | Gemini API, Qdrant search, system prompt context |
+| 6 | **Counterfactual Atlas** | Unique | Ephemeral UMAP/HDBSCAN execution, delta calculation |
 
 ---
 
 ## User Review Required
 
 > [!IMPORTANT]
-> **Phase ordering**: The plan is written so each phase is independently deployable. You do not need to ship all 6 to get value — shipping Phase 1 + Phase 2 alone is already a strong portfolio upgrade.
-
-> [!WARNING]
-> **Gemini API key dependency**: Features 2 (AI Chat) requires a Gemini API key. The system already has a user-provided key mechanism (`x-gemini-key` header), so this is wired through existing infra. Without a key, the chat will use a static fallback responder.
+> **Gemini API Key Dependency**: Phase 5 (AI Chat with Atlas) requires a Gemini API key. If a user has not configured a Gemini API key via the client settings (`X-Gemini-Key` header), the chat will fallback to a deterministic heuristic/rule-based responder.
 
 > [!NOTE]
-> **DB migrations**: Three new PostgreSQL tables are added (`atlas_snapshots`, `chat_messages`, `dna_profiles`). These are additive — no existing columns are changed. The `init_db()` function already calls `create_all()` so new models auto-provision on startup.
+> **DB Migration Flow**: Three new tables will be added to the PostgreSQL schema via `db.py`:
+> 1. `atlas_snapshots` (Phase 3)
+> 2. `chat_messages` (Phase 5)
+> 3. `dna_profiles` (Phase 2)
+> The `init_db()` function automatically creates any missing tables using `Base.metadata.create_all()`, making migrations zero-configuration.
+
+> [!IMPORTANT]
+> **GitHub Push Requirement**: After completing each major feature or phase, all modifications and new code files will be committed and pushed to the remote repository `origin/main` on GitHub to preserve history and show progress.
 
 ---
 
 ## Open Questions
 
 > [!IMPORTANT]
-> **Chat history**: Should chat history persist across sessions (saved to DB) or be session-only (client-side)? The plan defaults to **DB-persisted** for the "RAG" demo story, but can be switched to in-memory if you want simpler infra.
-
-> [!IMPORTANT]
-> **Timeline trigger**: Should a new snapshot be saved automatically every time atlas is re-generated, OR require a manual "Save Checkpoint" button? Plan defaults to **automatic**, so every `POST /api/atlas/generate` appends a snapshot.
-
-> [!NOTE]
-> **Counterfactual realism**: The Counterfactual Atlas (Phase 6) re-runs the UMAP/HDBSCAN pipeline on the modified interest set. This is a real computation (~2–4s). A loading state will be shown. Alternatively, we could do a lightweight "approximate" version. The plan uses the real pipeline for accuracy.
+> **Timeline Snapshot Trigger**: Should a new snapshot be generated automatically on every `/api/atlas/generate` execution, or should there be a manual "Save Checkpoint" button in the UI? The plan defaults to **automatic generation** during each new generation to represent a true chronological timeline.
 
 ---
 
@@ -60,344 +47,184 @@ The 10-feature wishlist is filtered to the 6 that are:
 
 ---
 
-### Phase 1 — Identity Evolution Timeline
+### Phase 1 — Atlas Replay Animation 🎬
+*Animate the WebGL constellation assembly step-by-step, showing nodes and connections materializing sequentially.*
 
-Store every atlas generation as an immutable snapshot and surface a timeline view.
+#### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity%20Atlas/frontend/store/useAtlasStore.ts)
+- Add playback state variables: `replayStep` (number, 0 to 6), `replayPlaying` (boolean), `replaySpeed` (number: 0.5, 1.0, 2.0).
+- Add actions: `startReplay()`, `pauseReplay()`, `resetReplay()`, `setReplayStep(step)`, `setReplaySpeed(speed)`.
 
----
+#### [NEW] [ReplayController.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/ReplayController.tsx)
+- Create a floating control panel at the bottom center of the HUD.
+- Features: Play/Pause button, Restart button, Step indicators, Speed selector, and a progress bar.
 
-#### Backend
+#### [MODIFY] [InterestSatellites.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/3d/InterestSatellites.tsx)
+- Accept visibility filter based on the current `replayStep`:
+  - Step 0: Render no items.
+  - Step 1: Render `music` items.
+  - Step 2: Render `music` + `anime` items.
+  - Step 3: Render `music` + `anime` + `movie` items.
+  - Step 4+: Render all items.
+- Animate node entry scaling and opacity using react-spring or basic three.js lerp.
 
-##### [MODIFY] [db.py](file:///home/sara/Documents/Identity%20Atlas/backend/app/db.py)
-- Add `AtlasSnapshot` model: `id`, `user_id` (FK), `label` (e.g. "July 2026"), `interests_snapshot` (JSON list), `clusters_snapshot` (JSON), `user_embedding` (JSON/384D), `created_at`
-- Keep `AtlasResult` as-is (latest pointer)
+#### [MODIFY] [ClusterPlanets.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/3d/ClusterPlanets.tsx)
+- Only render/fade in the cluster planet centroids starting at `replayStep` >= 4.
 
-##### [NEW] `backend/app/routers/timeline.py`
-- `GET /api/timeline/snapshots` — returns list of all snapshots for current user (id, label, created_at, interest_count, cluster_count)
-- `GET /api/timeline/snapshots/{snapshot_id}` — returns full snapshot data (coordinates, clusters, interests)
-- `GET /api/timeline/compare` — compares two snapshot IDs and returns a delta object:
-  ```json
-  {
-    "added_interests": [...],
-    "removed_interests": [...],
-    "cluster_changes": {
-      "grew": [{"name": "Sci-Fi", "delta_pct": 37}],
-      "shrank": [{"name": "Slice of Life", "delta_pct": -22}]
-    },
-    "embedding_similarity": 0.81,
-    "embedding_drift": 0.19
-  }
-  ```
+#### [MODIFY] [ConstellationLines.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/3d/ConstellationLines.tsx)
+- Only render/draw cluster connection lines starting at `replayStep` >= 5.
 
-##### [MODIFY] [atlas.py](file:///home/sara/Documents/Identity%20Atlas/backend/app/routers/atlas.py)
-- After saving `AtlasResult`, also insert a new `AtlasSnapshot` record with the same data + auto-generated label (`strftime("%B %Y")`)
+#### [MODIFY] [page.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/app/page.tsx)
+- Mount `ReplayController` at the bottom of the HUD when the atlas is loaded.
 
 ---
 
-#### Frontend
+### Phase 2 — Identity DNA Dimensions 🧬
+*Calculate and render a psychographic breakdown (Curiosity, Darkness, Nostalgia, Optimism, Adventure, Creativity) of the user's tastes.*
 
-##### [NEW] `frontend/components/hud/TimelinePanel.tsx`
-- Horizontal timeline strip (bottom of screen, collapsible)
-- Each snapshot shown as a labeled point on the timeline axis
-- Selecting two points shows a diff panel:
-  - Green badges for new interests ("+ Attack on Titan")
-  - Red badges for removed interests ("- Naruto")
-  - Cluster growth/decay bar chart (SVG)
-  - Embedding similarity ring meter (cosine score 0–1)
-  - Example: *"Your Sci-Fi cluster grew by 37%. Your average similarity to your January profile is 0.81."*
+#### [NEW] `backend/app/ml/dna.py`
+- Create module containing psychographic calculations.
+- Analyze cluster names, themes, items metadata (release years, genre tags, etc.) to derive 6 normalized dimension scores (0–100).
+- Generate a short, personalized AI personality synthesis.
 
-##### [MODIFY] [TopBar.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/TopBar.tsx)
-- Add "Timeline" toggle button (clock icon) next to "Learn"
+#### [NEW] `backend/app/routers/dna.py`
+- Create `GET /api/dna` endpoint returning the 6 score dimensions and the description text.
+- Save computed profiles in a database table `dna_profiles` associated with the user.
 
-##### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity Atlas/frontend/store/useAtlasStore.ts)
-- Add `snapshots`, `selectedSnapshotIds: [string, string]`, `timelineDiff`, `showTimeline` state
-- Add `loadSnapshots()`, `fetchTimelineDiff(id1, id2)` actions
+#### [MODIFY] [db.py](file:///home/sara/Documents/Identity%20Atlas/backend/app/db.py)
+- Create `DNAProfile` model storing `id`, `user_id`, `scores` (JSON), `summary` (Text), `created_at`.
 
----
+#### [NEW] [DNAPanel.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/DNAPanel.tsx)
+- Create an interactive panel with an SVG-based Radar/Spider Chart rendering the 6 scores.
+- Display the personality description and add a toggle to show/hide this panel.
 
-### Phase 2 — AI Chat with Atlas (RAG)
+#### [MODIFY] [TopBar.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/TopBar.tsx)
+- Add a "DNA" toggle button (DNA helix icon) to open the DNAPanel.
 
-A chatbot that answers questions using the user's actual vector data and cluster context as the retrieval corpus.
-
----
-
-#### Backend
-
-##### [NEW] `backend/app/routers/chat.py`
-- `POST /api/chat/message` — accepts `{ message: str }`, returns `{ reply: str, sources: [...] }`
-
-RAG pipeline inside:
-1. **Embed the question** using the same `all-MiniLM-L6-v2` model
-2. **Search Qdrant** for top-5 most relevant interests from the user's own vector space
-3. **Build a grounded context** from the retrieved interests + their cluster labels + cluster explainability text
-4. **Call Gemini** with a system prompt that contains the user's atlas context:
-   ```
-   You are an AI assistant that knows the user's cultural identity.
-   Their taste profile contains these items: [...]
-   Their thematic clusters are: [...]
-   The following are most relevant to the user's question: [...]
-   Answer grounded only in this data.
-   ```
-5. Return the reply + source citations (which interests were retrieved)
-
-**Example Q&A the system can answer:**
-- *"What themes define my taste?"* → Synthesizes cluster descriptions
-- *"Why is Kendrick Lamar connected to Vinland Saga?"* → Uses semantic bridge + cosine similarity data
-- *"What anime should I watch next?"* → Calls hybrid recommender, wraps in natural language
-
-##### [NEW] `backend/app/db.py` addition — `ChatMessage` model
-- `id`, `user_id` (FK), `role` (user/assistant), `content`, `sources` (JSON), `created_at`
-
-##### [MODIFY] [main.py](file:///home/sara/Documents/Identity%20Atlas/backend/app/main.py)
-- Register `chat.router`
+#### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity%20Atlas/frontend/store/useAtlasStore.ts)
+- Add `dnaData` (scores and summary) and `showDNAPanel` state.
+- Add `loadDNAData()` action fetching from the backend.
 
 ---
 
-#### Frontend
+### Phase 3 — Identity Evolution Timeline ⏳
+*Record history snapshots of the user's tastes over time, allowing comparison and progress tracking.*
 
-##### [NEW] `frontend/components/hud/ChatPanel.tsx`
-- Slide-in panel from the right edge (full height, 380px wide)
-- Message thread with user bubbles (right, gold) and Atlas replies (left, glass)
-- Source citations shown as small tags below each reply: `[Daft Punk · music]`
-- Suggested starter prompts: "What defines my taste?", "What should I watch next?", "Why is X connected to Y?"
-- Loading state with animated "Atlas thinking..." dots
+#### [MODIFY] [db.py](file:///home/sara/Documents/Identity%20Atlas/backend/app/db.py)
+- Add `AtlasSnapshot` model: `id`, `user_id`, `label` (e.g., "July 2026"), `interests_snapshot` (JSON list), `clusters_snapshot` (JSON), `user_embedding` (JSON/384D), `created_at`.
 
-##### [MODIFY] [TopBar.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/TopBar.tsx)
-- Add "Chat" toggle button (message icon) next to "Learn"
+#### [MODIFY] [atlas.py](file:///home/sara/Documents/Identity%20Atlas/backend/app/routers/atlas.py)
+- Update `generate` endpoint to automatically create and persist a new `AtlasSnapshot` in the DB when the pipeline runs.
 
-##### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity Atlas/frontend/store/useAtlasStore.ts)
-- Add `chatMessages`, `showChatPanel`, `chatLoading` state
-- Add `sendChatMessage(message: string)` action
+#### [NEW] `backend/app/routers/timeline.py`
+- `GET /api/timeline/snapshots`: Returns all snapshots metadata.
+- `GET /api/timeline/snapshots/{id}`: Returns a specific snapshot details.
+- `GET /api/timeline/compare`: Computes similarities, additions/removals, and interest count drift between two snapshot IDs.
 
----
+#### [NEW] [TimelinePanel.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/TimelinePanel.tsx)
+- A bottom horizontal timeline strip showing historical check-in nodes.
+- Allows selecting two snapshots to view a comparison layout (similarity percentage, items added/removed, drift explanation).
 
-### Phase 3 — Cross-Medium Semantic Graph
+#### [MODIFY] [TopBar.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/TopBar.tsx)
+- Add a "Timeline" toggle button (clock icon) to open the TimelinePanel.
 
-Extend the existing per-cluster Semantic Bridge into a **full navigable graph** across all interests.
-
----
-
-#### Backend
-
-##### [NEW] `backend/app/routers/graph.py`
-- `GET /api/graph/edges` — computes all pairwise cosine similarities above a threshold (e.g. `> 0.65`) across the user's interest embeddings. Returns:
-  ```json
-  {
-    "nodes": [{ "id": "...", "name": "Daft Punk", "type": "music" }],
-    "edges": [{ "source": "id1", "target": "id2", "weight": 0.81, "cross_medium": true }]
-  }
-  ```
-  - Only the top-N strongest edges per node are returned (cap at 3 edges per node, else the graph becomes a hairball)
-  - `cross_medium: true` edges are highlighted — these are the "surprising" connections
-
-> [!NOTE]
-> Computation is done at request time using stored embeddings from the `AtlasResult.coordinates` JSON (which contains cluster_id per item). Embeddings are re-fetched from Qdrant. This is fast (~100ms) for ≤100 interests.
+#### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity%20Atlas/frontend/store/useAtlasStore.ts)
+- Add timeline state: `snapshots`, `selectedSnapshotIds` (tuple), `timelineDiff`, `showTimeline`.
+- Add actions: `loadSnapshots()`, `compareSnapshots(id1, id2)`.
 
 ---
 
-#### Frontend
+### Phase 4 — Cross-Medium Semantic Graph 🌐
+*Draw navigable semantic relationship lines between different media types (e.g. connecting a Synthwave music track to a Cyberpunk movie).*
 
-##### [NEW] `frontend/components/3d/SemanticGraphOverlay.tsx`
-- Toggle-able overlay on top of the existing 3D scene
-- Renders graph edges as `<Line>` components (from `@react-three/drei`)
-- Cross-medium edges shown in **gold** and thicker; same-medium edges in dim white
-- Clicking an edge shows a tooltip: *"Daft Punk ↔ Blade Runner 2049 — 81% semantic alignment"*
+#### [NEW] `backend/app/routers/graph.py`
+- `GET /api/graph/edges`: Computes cross-medium cosine similarity edges (e.g., similarity > 0.68) between interests of different categories (e.g., music and movie).
+- Cap edges count per node to keep visual rendering clean (e.g., top 2 per interest).
 
-##### [MODIFY] [TopBar.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/TopBar.tsx)
-- Add "Graph" toggle button (network icon)
+#### [NEW] [SemanticGraphOverlay.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/3d/SemanticGraphOverlay.tsx)
+- Render 3D edges connecting nodes across media categories.
+- Render cross-medium edges in gold, and standard edges in light grey.
+- Hovering/clicking a line displays a popup with semantic connection context.
 
-##### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity Atlas/frontend/store/useAtlasStore.ts)
-- Add `graphData`, `showGraph`, `loadGraphData()` state + action
+#### [MODIFY] [AtlasCanvas.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/3d/AtlasCanvas.tsx)
+- Import and render `SemanticGraphOverlay` within the Canvas.
 
----
+#### [MODIFY] [TopBar.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/TopBar.tsx)
+- Add a "Graph Lines" toggle button (network icon).
 
-### Phase 4 — Identity DNA Dimensions
-
-Generate **psychographic dimension scores** from the user's cluster data — no external API needed.
-
----
-
-#### Backend
-
-##### [NEW] `backend/app/ml/dna.py`
-Pure computation module — derives 6 dimension scores (0–100) from cluster data using keyword analysis and cluster metrics. Scoring logic:
-
-| Dimension | Signal Source |
-|---|---|
-| **Curiosity** | Cross-medium cluster count × bridge diversity |
-| **Darkness** | Keywords: existentialism, psychological, dystopia, tragedy |
-| **Nostalgia** | Keywords: retro, 80s, classic, vintage + older release years in cluster |
-| **Optimism** | Inverse of darkness score + keywords: hopeful, lighthearted |
-| **Adventure** | Keywords: epic, saga, journey, exploration, space |
-| **Creativity** | Electronic/experimental artists present, avant-garde tags |
-
-Each score is a weighted combination of:
-- Cluster theme tag keywords
-- Cross-medium bridge count
-- Cluster explainability text sentiment
-- Interest type distribution
-
-##### [NEW] `backend/app/routers/dna.py`
-- `GET /api/dna` — computes and returns the 6 DNA scores using the latest atlas clusters
+#### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity%20Atlas/frontend/store/useAtlasStore.ts)
+- Add `graphData` and `showGraphLines` state.
+- Add `loadGraphData()` action.
 
 ---
 
-#### Frontend
+### Phase 5 — AI Chat with Atlas (RAG) 💬
+*Build an interactive chatbot that queries the user's vector data to provide personalized taste answers.*
 
-##### [NEW] `frontend/components/hud/DNAPanel.tsx`
-- A radial/radar chart (SVG) showing all 6 dimensions
-- Each axis is a dimension with a colored fill area
-- Below the chart: 2-sentence personality synthesis
-- Example: *"You show extreme Curiosity (92) and Darkness (83) — a rare combination that defines the modern analytical thinker drawn to philosophical depth and existential complexity."*
-- Appears as a tab within the LeftPanel or as a standalone overlay
+#### [MODIFY] [db.py](file:///home/sara/Documents/Identity%20Atlas/backend/app/db.py)
+- Add `ChatMessage` model: `id`, `user_id`, `role` (user/assistant), `content`, `sources` (JSON), `created_at`.
 
----
+#### [NEW] `backend/app/routers/chat.py`
+- `POST /api/chat/message`: Receives a message, embeds it using `all-MiniLM-L6-v2`, queries Qdrant vectors of the user, formats a system prompt with retrieved interests, asks Gemini (or fallback), saves to DB, returns the response.
+- `GET /api/chat/history`: Retrieves chat history for current user.
 
-### Phase 5 — Atlas Replay Animation
+#### [NEW] [ChatPanel.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/ChatPanel.tsx)
+- Slide-out panel from the right edge with a clean chatbot UI.
+- Support pre-defined suggestion pills (e.g. "What themes define me?", "What should I watch next?").
+- Display sources used in the RAG retrieval.
 
-Animate the atlas being built step by step — showing data flowing in, stars materializing, clusters forming.
+#### [MODIFY] [TopBar.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/TopBar.tsx)
+- Add a "Chat" toggle button (message bubble icon).
 
----
-
-#### Frontend only — no backend changes needed
-
-##### [NEW] `frontend/components/hud/ReplayController.tsx`
-- A playback toolbar (bottom center): ▶ Play | ⏸ Pause | ↺ Reset | speed selector (0.5×, 1×, 2×)
-- Controls a `replayStep` state: 0 = empty, 1 = music stars, 2 = anime stars, 3 = movie stars, 4 = cluster planets form, 5 = constellation lines draw, 6 = complete
-
-##### [MODIFY] [InterestSatellites.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/3d/InterestSatellites.tsx)
-- Accept `visibleTypes` prop — only render stars whose type is in this array
-- Apply a staggered `opacity` + `scale` spring animation as each star materializes
-
-##### [MODIFY] [ClusterPlanets.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/3d/ClusterPlanets.tsx)
-- Accept `visible` prop — fade in planets only at replay step 4
-
-##### [MODIFY] [ConstellationLines.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/3d/ConstellationLines.tsx)
-- Accept `visible` prop — draw lines with a `dashOffset` animation at step 5
-
-##### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity Atlas/frontend/store/useAtlasStore.ts)
-- Add `replayStep: number`, `replayPlaying: boolean`, `replaySpeed: number`
-- Add `startReplay()`, `pauseReplay()`, `resetReplay()`, `stepReplay()` actions
-
-The replay uses `setInterval` timed to `replaySpeed` — no backend calls.
+#### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity%20Atlas/frontend/store/useAtlasStore.ts)
+- Add `chatMessages` list, `chatLoading` flag, and `showChatPanel` toggle state.
+- Add actions: `loadChatHistory()`, `sendChatMessage(message)`.
 
 ---
 
-### Phase 6 — Counterfactual Atlas 🌌
+### Phase 6 — Counterfactual Atlas 🔮
+*Simulate taste modifications ("What if I removed X?" or "What if I added Y?") and calculate ephemeral UMAP/HDBSCAN projections to see constellation morphing.*
 
-*"What would my identity look like if I removed one interest? What if I added Dune?"*
+#### [NEW] `backend/app/routers/counterfactual.py`
+- `POST /api/counterfactual/remove`: Receives `interest_id`, runs UMAP/HDBSCAN on interest set excluding the ID, returns new 3D coordinates, clusters, and a delta explanation.
+- `POST /api/counterfactual/add`: Receives interest name/type, creates mock embedding, appends to set, runs pipeline, and returns coordinates, clusters, and a narrative explanation.
 
-This is the most unique feature — it demonstrates causal reasoning over the ML pipeline.
+#### [NEW] [CounterfactualPanel.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/CounterfactualPanel.tsx)
+- Toggle-able UI showing the delta changes, shifts, and a comparison description.
+- Button to reset/restore to the actual atlas state.
 
----
+#### [MODIFY] [InterestSatellites.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/3d/InterestSatellites.tsx)
+- Bind right-click on nodes to open the Counterfactual simulation context menu.
 
-#### Backend
+#### [MODIFY] [RightPanel.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/RightPanel.tsx)
+- Add input interface to "Simulate Taste Addition" at the bottom of the inspection panel.
 
-##### [NEW] `backend/app/routers/counterfactual.py`
-- `POST /api/counterfactual/remove` — body: `{ interest_id: str }`
-  - Loads current interests, **removes** the specified one
-  - Runs the full `run_ml_pipeline()` on the modified set
-  - Does NOT save to DB — returns ephemeral result
-  - Returns a delta comparing current atlas vs counterfactual:
-    ```json
-    {
-      "coordinates": {...},
-      "clusters": {...},
-      "delta": {
-        "cluster_dissolved": "Sci-Fi",
-        "embedding_shift": 0.08,
-        "affected_clusters": ["Sci-Fi", "Cyberpunk"],
-        "cluster_size_changes": [{"name": "Sci-Fi", "before": 8, "after": 5}],
-        "new_recommendations": [...],
-        "narrative": "Removing Attack on Titan dissolves your Dark Epic cluster. Your Sci-Fi affinity drops from 84% → 71%."
-      }
-    }
-    ```
-
-- `POST /api/counterfactual/add` — body: `{ name: str, type: str }`
-  - Adds a hypothetical interest (NOT saved to DB)
-  - Re-runs pipeline with the extra item
-  - Returns delta:
-    ```json
-    {
-      "delta": {
-        "embedding_shift": 0.06,
-        "nearest_cluster": "Space Opera & Philosophy",
-        "new_cluster_formed": false,
-        "joined_cluster": "Sci-Fi Contemplation",
-        "narrative": "Adding Dune shifts your embedding by 0.06 cosine distance. It joins your Sci-Fi cluster, strengthening it by 12%."
-      }
-    }
-    ```
-
-Delta computation logic:
-- `embedding_shift` = cosine distance between old and new user_embedding
-- `cluster_dissolved` = any cluster that had ≥2 items but now has ≤1 (HDBSCAN noise)
-- `cluster_size_changes` = diff of items per cluster before/after
-- Narrative generated by Gemini (or heuristic fallback)
-
----
-
-#### Frontend
-
-##### [NEW] `frontend/components/hud/CounterfactualPanel.tsx`
-- Triggered by right-clicking (or long-pressing) any star node in the 3D scene
-- Shows a context menu: "What if I removed this?" / "Simulate removal"
-- For "add": a text input in the Right Panel "Simulate adding: ___" with type selector
-- While computing: overlay the 3D scene with a ghosted "before" state + animated "after" state morphing in
-- Delta panel shows:
-  - Embedding drift meter (ring gauge 0–1)
-  - Cluster impact list (grew / shrank / dissolved)
-  - The counterfactual narrative paragraph
-  - "Dismiss" button to return to real atlas
-
-##### [MODIFY] [InterestSatellites.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/3d/InterestSatellites.tsx)
-- Add `onRightClick` handler to each star to open the counterfactual context menu
-
-##### [MODIFY] [RightPanel.tsx](file:///home/sara/Documents/Identity%20Atlas/frontend/components/hud/RightPanel.tsx)
-- Add "Simulate Addition" input section in the Node Focus mode bottom area
-
-##### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity Atlas/frontend/store/useAtlasStore.ts)
-- Add `counterfactualData`, `counterfactualLoading`, `counterfactualDelta` state
-- Add `simulateRemoval(interestId)`, `simulateAddition(name, type)`, `dismissCounterfactual()` actions
+#### [MODIFY] [useAtlasStore.ts](file:///home/sara/Documents/Identity%20Atlas/frontend/store/useAtlasStore.ts)
+- Add `counterfactualData` (coordinates and cluster maps) and `showCounterfactual` simulation state.
+- Add actions: `simulateRemoval(id)`, `simulateAddition(name, type)`, `resetCounterfactual()`.
 
 ---
 
 ## Verification Plan
 
 ### Automated Tests
+- Run updated `smoke_test.py` with parameter tags:
+  ```bash
+  python smoke_test.py --feature timeline
+  python smoke_test.py --feature chat
+  python smoke_test.py --feature graph
+  python smoke_test.py --feature dna
+  python smoke_test.py --feature counterfactual
+  ```
 
-```bash
-# Backend smoke test (extend existing smoke_test.py)
-python smoke_test.py --feature timeline   # Tests snapshot creation + compare endpoint
-python smoke_test.py --feature chat       # Tests RAG pipeline with a sample question
-python smoke_test.py --feature graph      # Tests edge computation + threshold filtering
-python smoke_test.py --feature dna        # Tests all 6 dimension scores return 0–100
-python smoke_test.py --feature counterfactual  # Tests remove + add with delta structure
-```
+### Manual Verification
+1. **Replay**: Play back and verify correct order (music -> anime -> movie -> planets -> connections).
+2. **DNA**: Check radar chart rendering and score logic.
+3. **Timeline**: Perform two atlas gens, verify snapshot list, click "Compare" to check interest drifts.
+4. **Graph**: Toggle graph view, hover/click lines, verify connections between music artists and movies.
+5. **Chat**: Send questions (e.g. "What defines my taste?") and verify vector sources citation.
+6. **Counterfactual**: Right-click to simulate deletion, verify shift narrative, add dummy items.
 
-### Manual Verification Steps
-
-| Phase | Check |
-|---|---|
-| Timeline | Generate atlas twice → verify 2 snapshots appear → compare them and confirm delta shows diffs |
-| Chat | Ask "What anime should I watch?" → verify response cites actual interests from the atlas |
-| Graph | Toggle Graph view → verify gold edges appear for cross-medium pairs → click edge shows tooltip |
-| DNA | Verify all 6 scores are between 0–100 → radar chart renders with correct axis labels |
-| Replay | Press ▶ → music stars appear first → anime → movies → clusters form → lines draw |
-| Counterfactual | Right-click a node → select remove → verify delta narrative and cluster impact appears |
-
----
-
-## Execution Order
-
-```
-Phase 5 (Replay)       ← Pure frontend, zero backend, fastest win
-Phase 4 (DNA)          ← 1 new ML module + 1 new endpoint + 1 new panel
-Phase 1 (Timeline)     ← 1 new DB table + 2 endpoints + 1 new panel
-Phase 3 (Graph)        ← 1 new endpoint + 1 new 3D component
-Phase 2 (Chat/RAG)     ← Most complex backend; Gemini RAG + chat history
-Phase 6 (Counterfactual) ← Re-uses pipeline; most complex frontend delta UI
-```
-
-Total new files: **~14** | Modified files: **~8** | New DB tables: **3**
+### Version Control & Deployment
+- After coding each major phase, stage changes, commit with clean messages:
+  `git commit -m "feat: implement Phase X - [Feature Name]"`
+- Push to GitHub: `git push origin main`

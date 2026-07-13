@@ -11,6 +11,7 @@ import { RightPanel } from "@/components/hud/RightPanel";
 import { PipelineOverlay } from "@/components/hud/PipelineOverlay";
 import { LearnPanel } from "@/components/hud/LearnPanel";
 import { ReplayController } from "@/components/hud/ReplayController";
+import { DNAPanel } from "@/components/hud/DNAPanel";
 
 // Lazy-load R3F Canvas to prevent Next.js SSR WebGL compilation exceptions
 const AtlasCanvas = dynamic(() => import("@/components/3d/AtlasCanvas"), {
@@ -80,6 +81,10 @@ export default function Home() {
 
       {/* Learn Panel — ML concepts educational overlay */}
       <LearnPanel />
+
+      {/* DNA Panel */}
+      <DNAPanel />
     </div>
   );
 }
+

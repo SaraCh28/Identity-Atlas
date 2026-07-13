@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { authApi, ingestApi, atlasApi } from "@/lib/api";
+import { authApi, ingestApi, atlasApi, dnaApi, timelineApi, graphApi, chatApi, counterfactualApi } from "@/lib/api";
 
 interface User {
   id: string;
@@ -85,6 +85,34 @@ interface AtlasStore {
   replayStep: number;
   replayPlaying: boolean;
   replaySpeed: number;
+
+  // DNA State
+  dnaData: { scores: Record<string, number>; summary: string } | null;
+  showDNAPanel: boolean;
+  dnaLoading: boolean;
+
+  // Timeline State
+  snapshots: any[];
+  selectedSnapshotIds: [string | null, string | null];
+  timelineDiff: any | null;
+  showTimeline: boolean;
+  timelineLoading: boolean;
+
+  // Graph State
+  graphEdges: any[];
+  showGraphLines: boolean;
+  graphLoading: boolean;
+
+  // Chat State
+  chatMessages: any[];
+  chatLoading: boolean;
+  showChatPanel: boolean;
+
+  // Counterfactual State
+  counterfactualData: any | null;
+  counterfactualDelta: any | null;
+  showCounterfactual: boolean;
+  counterfactualLoading: boolean;
   
   // Actions
   loginGuest: (username: string) => Promise<void>;
@@ -107,6 +135,30 @@ interface AtlasStore {
   resetReplay: () => void;
   setReplayStep: (step: number) => void;
   setReplaySpeed: (speed: number) => void;
+
+  // DNA Actions
+  loadDNAData: () => Promise<void>;
+  setShowDNAPanel: (show: boolean) => void;
+
+  // Timeline Actions
+  loadSnapshots: () => Promise<void>;
+  compareSnapshots: (id1: string, id2: string) => Promise<void>;
+  setShowTimeline: (show: boolean) => void;
+  setSelectedSnapshotIds: (ids: [string | null, string | null]) => void;
+
+  // Graph Actions
+  loadGraphData: () => Promise<void>;
+  setShowGraphLines: (show: boolean) => void;
+
+  // Chat Actions
+  loadChatHistory: () => Promise<void>;
+  sendChatMessage: (message: string) => Promise<void>;
+  setShowChatPanel: (show: boolean) => void;
+
+  // Counterfactual Actions
+  simulateRemoval: (id: string) => Promise<void>;
+  simulateAddition: (name: string, type: string) => Promise<void>;
+  resetCounterfactual: () => void;
   
   loadLatestAtlas: () => Promise<boolean>;
   generateAtlas: () => Promise<void>;
@@ -114,6 +166,7 @@ interface AtlasStore {
   fetchDiscovery: (name: string, type: string) => Promise<void>;
   loadPresetProfile: (presetType: "cyberpunk" | "indie" | "fantasy") => Promise<void>;
 }
+
 
 export const useAtlasStore = create<AtlasStore>((set, get) => ({
   user: null,
@@ -142,6 +195,34 @@ export const useAtlasStore = create<AtlasStore>((set, get) => ({
   replayStep: 6, // Default to complete state so everything is visible initially
   replayPlaying: false,
   replaySpeed: 1,
+
+  // DNA State
+  dnaData: null,
+  showDNAPanel: false,
+  dnaLoading: false,
+
+  // Timeline State
+  snapshots: [],
+  selectedSnapshotIds: [null, null],
+  timelineDiff: null,
+  showTimeline: false,
+  timelineLoading: false,
+
+  // Graph State
+  graphEdges: [],
+  showGraphLines: false,
+  graphLoading: false,
+
+  // Chat State
+  chatMessages: [],
+  chatLoading: false,
+  showChatPanel: false,
+
+  // Counterfactual State
+  counterfactualData: null,
+  counterfactualDelta: null,
+  showCounterfactual: false,
+  counterfactualLoading: false,
   
   geminiKey: typeof window !== "undefined" ? localStorage.getItem("atlas_gemini_key") : null,
   setGeminiKey: (key) => {
@@ -404,4 +485,138 @@ export const useAtlasStore = create<AtlasStore>((set, get) => ({
       });
     }
   },
-}));
+
+  // DNA Actions
+  loadDNAData: async () => {
+    set({ dnaLoading: true });
+    try {
+      const data = await dnaApi.getProfile();
+      set({ dnaData: data });
+    } catch (error) {
+      console.error("Failed to load DNA data:", error);
+    } finally {
+      set({ dnaLoading: false });
+    }
+  },
+  setShowDNAPanel: (show) => set({ showDNAPanel: show }),
+
+  // Timeline Actions
+  loadSnapshots: async () => {
+    set({ timelineLoading: true });
+    try {
+      const data = await timelineApi.getSnapshots();
+      set({ snapshots: data });
+    } catch (error) {
+      console.error("Failed to load snapshots:", error);
+    } finally {
+      set({ timelineLoading: false });
+    }
+  },
+  compareSnapshots: async (id1: string, id2: string) => {
+    set({ timelineLoading: true });
+    try {
+      const data = await timelineApi.compareSnapshots(id1, id2);
+      set({ timelineDiff: data });
+    } catch (error) {
+      console.error("Failed to compare snapshots:", error);
+    } finally {
+      set({ timelineLoading: false });
+    }
+  },
+  setShowTimeline: (show) => set({ showTimeline: show }),
+  setSelectedSnapshotIds: (ids) => set({ selectedSnapshotIds: ids }),
+
+  // Graph Actions
+  loadGraphData: async () => {
+    set({ graphLoading: true });
+    try {
+      const data = await graphApi.getEdges();
+      set({ graphEdges: data.edges || data });
+    } catch (error) {
+      console.error("Failed to load graph data:", error);
+    } finally {
+      set({ graphLoading: false });
+    }
+  },
+  setShowGraphLines: (show) => set({ showGraphLines: show }),
+
+  // Chat Actions
+  loadChatHistory: async () => {
+    set({ chatLoading: true });
+    try {
+      const data = await chatApi.getHistory();
+      set({ chatMessages: data });
+    } catch (error) {
+      console.error("Failed to load chat history:", error);
+    } finally {
+      set({ chatLoading: false });
+    }
+  },
+  sendChatMessage: async (message: string) => {
+    const userMsg = { role: "user", content: message, created_at: new Date().toISOString() };
+    set((state) => ({
+      chatMessages: [...state.chatMessages, userMsg],
+      chatLoading: true,
+    }));
+    try {
+      const response = await chatApi.sendMessage(message);
+      set((state) => ({
+        chatMessages: [...state.chatMessages, response],
+      }));
+    } catch (error) {
+      console.error("Failed to send chat message:", error);
+      const errMsg = { role: "assistant", content: "Error: Failed to get response. Please try again.", created_at: new Date().toISOString() };
+      set((state) => ({
+        chatMessages: [...state.chatMessages, errMsg],
+      }));
+    } finally {
+      set({ chatLoading: false });
+    }
+  },
+  setShowChatPanel: (show) => set({ showChatPanel: show }),
+
+  // Counterfactual Actions
+  simulateRemoval: async (id: string) => {
+    set({ counterfactualLoading: true, showCounterfactual: true });
+    try {
+      const response = await counterfactualApi.simulateRemoval(id);
+      set({
+        counterfactualData: {
+          coordinates: response.coordinates,
+          clusters: response.clusters,
+        },
+        counterfactualDelta: response.delta,
+      });
+    } catch (error) {
+      console.error("Failed to simulate removal:", error);
+      alert("Failed to simulate removal. Please try again.");
+      set({ showCounterfactual: false });
+    } finally {
+      set({ counterfactualLoading: false });
+    }
+  },
+  simulateAddition: async (name: string, type: string) => {
+    set({ counterfactualLoading: true, showCounterfactual: true });
+    try {
+      const response = await counterfactualApi.simulateAddition(name, type);
+      set({
+        counterfactualData: {
+          coordinates: response.coordinates,
+          clusters: response.clusters,
+        },
+        counterfactualDelta: response.delta,
+      });
+    } catch (error) {
+      console.error("Failed to simulate addition:", error);
+      alert("Failed to simulate taste addition. Please try again.");
+      set({ showCounterfactual: false });
+    } finally {
+      set({ counterfactualLoading: false });
+    }
+  },
+  resetCounterfactual: () => set({
+    counterfactualData: null,
+    counterfactualDelta: null,
+    showCounterfactual: false,
+  }),
+});

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useAtlasStore } from "@/store/useAtlasStore";
-import { Search, LogOut, Compass, X, BookOpen } from "lucide-react";
+import { Search, LogOut, Compass, X, BookOpen, Dna, Clock, Share2, MessageSquare } from "lucide-react";
 
 export function TopBar() {
   const {
@@ -13,6 +13,14 @@ export function TopBar() {
     setSelectedClusterId,
     showLearnPanel,
     setShowLearnPanel,
+    showDNAPanel,
+    setShowDNAPanel,
+    showTimeline,
+    setShowTimeline,
+    showGraphLines,
+    setShowGraphLines,
+    showChatPanel,
+    setShowChatPanel,
     logout
   } = useAtlasStore();
 
@@ -94,6 +102,62 @@ export function TopBar() {
 
       {/* Session Controls */}
       <div className="flex items-center gap-2">
+        {/* DNA Toggle */}
+        <button
+          onClick={() => setShowDNAPanel(!showDNAPanel)}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer font-medium ${
+            showDNAPanel
+              ? "bg-gold-500 text-black border-gold-500 shadow-lg"
+              : "bg-white/5 border-white/5 text-zinc-400 hover:bg-gold-950/20 hover:border-gold-500/30 hover:text-gold-300"
+          }`}
+          title="Toggle DNA Profile"
+        >
+          <Dna className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">DNA</span>
+        </button>
+
+        {/* Timeline Toggle */}
+        <button
+          onClick={() => setShowTimeline(!showTimeline)}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer font-medium ${
+            showTimeline
+              ? "bg-gold-500 text-black border-gold-500 shadow-lg"
+              : "bg-white/5 border-white/5 text-zinc-400 hover:bg-gold-950/20 hover:border-gold-500/30 hover:text-gold-300"
+          }`}
+          title="Toggle Evolution Timeline"
+        >
+          <Clock className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Timeline</span>
+        </button>
+
+        {/* Graph Lines Toggle */}
+        <button
+          onClick={() => setShowGraphLines(!showGraphLines)}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer font-medium ${
+            showGraphLines
+              ? "bg-gold-500 text-black border-gold-500 shadow-lg"
+              : "bg-white/5 border-white/5 text-zinc-400 hover:bg-gold-950/20 hover:border-gold-500/30 hover:text-gold-300"
+          }`}
+          title="Toggle Semantic Graph Lines"
+        >
+          <Share2 className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Graph</span>
+        </button>
+
+        {/* Chat Toggle */}
+        <button
+          onClick={() => setShowChatPanel(!showChatPanel)}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer font-medium ${
+            showChatPanel
+              ? "bg-gold-500 text-black border-gold-500 shadow-lg"
+              : "bg-white/5 border-white/5 text-zinc-400 hover:bg-gold-950/20 hover:border-gold-500/30 hover:text-gold-300"
+          }`}
+          title="Chat with Atlas"
+        >
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Chat</span>
+        </button>
+
         {/* Learn Panel Toggle */}
         <button
           onClick={() => setShowLearnPanel(!showLearnPanel)}

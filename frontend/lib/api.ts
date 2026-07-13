@@ -98,3 +98,57 @@ export const atlasApi = {
     return response.data;
   },
 };
+
+export const dnaApi = {
+  getProfile: async () => {
+    const response = await api.get("/api/dna");
+    return response.data;
+  },
+};
+
+export const timelineApi = {
+  getSnapshots: async () => {
+    const response = await api.get("/api/timeline/snapshots");
+    return response.data;
+  },
+  getSnapshotDetails: async (id: string) => {
+    const response = await api.get(`/api/timeline/snapshots/${id}`);
+    return response.data;
+  },
+  compareSnapshots: async (id1: string, id2: string) => {
+    const response = await api.get("/api/timeline/compare", {
+      params: { id1, id2 },
+    });
+    return response.data;
+  },
+};
+
+export const graphApi = {
+  getEdges: async () => {
+    const response = await api.get("/api/graph/edges");
+    return response.data;
+  },
+};
+
+export const chatApi = {
+  sendMessage: async (message: string) => {
+    const response = await api.post("/api/chat/message", { message });
+    return response.data;
+  },
+  getHistory: async () => {
+    const response = await api.get("/api/chat/history");
+    return response.data;
+  },
+};
+
+export const counterfactualApi = {
+  simulateRemoval: async (interestId: string) => {
+    const response = await api.post("/api/counterfactual/remove", { interest_id: interestId });
+    return response.data;
+  },
+  simulateAddition: async (name: string, type: string) => {
+    const response = await api.post("/api/counterfactual/add", { name, type });
+    return response.data;
+  },
+};
+

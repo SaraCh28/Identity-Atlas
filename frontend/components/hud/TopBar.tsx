@@ -19,6 +19,8 @@ export function TopBar() {
     setShowTimeline,
     showGraphLines,
     setShowGraphLines,
+    graphEdges,
+    loadGraphData,
     showChatPanel,
     setShowChatPanel,
     logout
@@ -132,7 +134,12 @@ export function TopBar() {
 
         {/* Graph Lines Toggle */}
         <button
-          onClick={() => setShowGraphLines(!showGraphLines)}
+          onClick={() => {
+            if (!showGraphLines && graphEdges.length === 0) {
+              loadGraphData();
+            }
+            setShowGraphLines(!showGraphLines);
+          }}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer font-medium ${
             showGraphLines
               ? "bg-gold-500 text-black border-gold-500 shadow-lg"

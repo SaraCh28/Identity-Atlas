@@ -7,6 +7,7 @@ import { ClusterPlanets } from "./ClusterPlanets";
 import { InterestSatellites } from "./InterestSatellites";
 import { LightTrails } from "./LightTrails";
 import { ConstellationLines } from "./ConstellationLines";
+import { SemanticGraphOverlay } from "./SemanticGraphOverlay";
 import { CameraController } from "./CameraController";
 
 export default function AtlasCanvas() {
@@ -37,6 +38,9 @@ export default function AtlasCanvas() {
 
         {/* 🌌 Constellation lines connecting nodes in the same cluster */}
         <ConstellationLines />
+
+        {/* 🌐 Cross-medium semantic graph overlay */}
+        <SemanticGraphOverlay />
 
         {/* ✨ Interest star nodes */}
         <InterestSatellites />

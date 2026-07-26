@@ -3,10 +3,16 @@ from sentence_transformers import SentenceTransformer
 import umap
 from sklearn.cluster import HDBSCAN
 
-# Initialize the embedding model globally (CPU-only by default, cached in ~/.cache/torch/sentence_transformers)
-print("Loading SentenceTransformer model 'all-MiniLM-L6-v2'...")
-model = SentenceTransformer('all-MiniLM-L6-v2')
-print("Model loaded successfully.")
+# Global model cache (lazy initialization)
+_model = None
+
+def get_model():
+    global _model
+    if _model is None:
+        print("Loading SentenceTransformer model 'all-MiniLM-L6-v2'...")
+        _model = SentenceTransformer('all-MiniLM-L6-v2')
+        print("Model loaded successfully.")
+    return _model
 
 def get_embeddings(texts: list[str]) -> list[list[float]]:
     """
@@ -14,6 +20,7 @@ def get_embeddings(texts: list[str]) -> list[list[float]]:
     """
     if not texts:
         return []
+    model = get_model()
     embeddings = model.encode(texts)
     return [vec.tolist() for vec in embeddings]
 

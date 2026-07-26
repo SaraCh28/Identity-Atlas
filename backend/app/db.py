@@ -22,6 +22,7 @@ class User(Base):
     atlas_results = relationship("AtlasResult", back_populates="user", cascade="all, delete-orphan")
     dna_profiles = relationship("DNAProfile", back_populates="user", cascade="all, delete-orphan")
     atlas_snapshots = relationship("AtlasSnapshot", back_populates="user", cascade="all, delete-orphan")
+    chat_messages = relationship("ChatMessage", back_populates="user", cascade="all, delete-orphan")
 
 class Interest(Base):
     __tablename__ = "interests"
@@ -70,6 +71,18 @@ class AtlasSnapshot(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     user = relationship("User", back_populates="atlas_snapshots")
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role = Column(String, nullable=False)  # 'user' | 'assistant'
+    content = Column(String, nullable=False)
+    sources = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User", back_populates="chat_messages")
 
 # Dependency to get db session
 def get_db():

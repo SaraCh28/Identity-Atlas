@@ -14,6 +14,7 @@ import { ReplayController } from "@/components/hud/ReplayController";
 import { DNAPanel } from "@/components/hud/DNAPanel";
 import { TimelinePanel } from "@/components/hud/TimelinePanel";
 import { ChatPanel } from "@/components/hud/ChatPanel";
+import { CounterfactualPanel } from "@/components/hud/CounterfactualPanel";
 
 // Lazy-load R3F Canvas to prevent Next.js SSR WebGL compilation exceptions
 const AtlasCanvas = dynamic(() => import("@/components/3d/AtlasCanvas"), {
@@ -92,6 +93,9 @@ export default function Home() {
 
       {/* Chat Panel */}
       <ChatPanel />
+
+      {/* Counterfactual Simulation Panel */}
+      <CounterfactualPanel />
     </div>
   );
 }

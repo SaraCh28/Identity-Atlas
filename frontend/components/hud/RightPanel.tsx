@@ -26,9 +26,14 @@ export function RightPanel() {
     discoveryNarrative,
     clusterContext,
     fetchDiscovery,
+    simulateRemoval,
+    simulateAddition,
+    counterfactualLoading,
   } = useAtlasStore();
 
   const [showConsole, setShowConsole] = useState(false);
+  const [simName, setSimName] = useState("");
+  const [simType, setSimType] = useState("movie");
 
   // Re-fetch discovery when node selection changes
   useEffect(() => {
@@ -117,15 +122,27 @@ export function RightPanel() {
               <h3 className="text-base font-display font-black text-white tracking-wide uppercase">
                 {selectedNode.name}
               </h3>
-              {/* Cluster membership badge */}
-              {clusterContext && (
-                <div className="flex items-center gap-1.5 mt-1">
-                  <span className="text-[8px] font-mono text-zinc-600 uppercase tracking-widest">Cluster:</span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-gold-950/20 border border-gold-500/15 text-gold-400 font-mono tracking-wider">
-                    {clusterContext.name}
-                  </span>
-                </div>
-              )}
+              {/* Cluster membership badge & Simulation Removal Action */}
+              <div className="flex items-center justify-between mt-1">
+                {clusterContext ? (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[8px] font-mono text-zinc-600 uppercase tracking-widest">Cluster:</span>
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-gold-950/20 border border-gold-500/15 text-gold-400 font-mono tracking-wider">
+                      {clusterContext.name}
+                    </span>
+                  </div>
+                ) : <div />}
+
+                <button
+                  onClick={() => simulateRemoval(selectedNode.id)}
+                  disabled={counterfactualLoading}
+                  className="px-2 py-1 rounded-lg bg-red-950/30 border border-red-900/40 hover:bg-red-900/50 text-red-300 text-[9px] font-mono uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1"
+                  title="Simulate what happens if this interest is removed from your constellation"
+                >
+                  <Zap className="w-3 h-3 text-red-400 animate-pulse" />
+                  <span>Simulate Removal</span>
+                </button>
+              </div>
             </div>
 
             {/* UMAP Coordinates */}
@@ -381,19 +398,53 @@ export function RightPanel() {
 
         {/* ── GLOBAL OVERVIEW ── */}
         {!selectedNode && !selectedCluster && (
-          <div className="h-full flex flex-col justify-center items-center text-center p-6 space-y-4 my-auto">
-            <div className="w-14 h-14 rounded-2xl border border-gold-500/10 flex items-center justify-center text-gold-500 bg-gold-950/5 animate-pulse-slow">
+          <div className="h-full flex flex-col justify-center items-center text-center p-4 space-y-4 my-auto">
+            <div className="w-12 h-12 rounded-2xl border border-gold-500/10 flex items-center justify-center text-gold-500 bg-gold-950/5 animate-pulse-slow">
               <Telescope className="w-6 h-6" />
             </div>
             <div>
               <h4 className="text-xs font-bold text-white tracking-widest uppercase font-display">Discover Your Cosmos</h4>
-              <p className="text-[11px] text-zinc-500 leading-relaxed mt-2 max-w-[200px] mx-auto font-light">
+              <p className="text-[11px] text-zinc-500 leading-relaxed mt-1 max-w-[200px] mx-auto font-light">
                 Select any <span className="text-[#d4af37]">✦ star</span> to reveal discovery recommendations, or a <span className="text-zinc-300">● planet</span> to inspect cluster insights.
               </p>
             </div>
-            <div className="flex items-center gap-1.5 text-[9px] font-mono text-zinc-600 uppercase tracking-widest">
-              <Zap className="w-3 h-3 text-gold-500/40" />
-              Powered by hybrid ML
+
+            {/* Counterfactual Simulation Addition Tool */}
+            <div className="w-full pt-3 border-t border-white/10 text-left space-y-2">
+              <span className="text-[9px] font-mono text-gold-400 uppercase tracking-widest block font-bold flex items-center gap-1">
+                <Zap className="w-3 h-3 text-gold-400" />
+                Simulate Taste Addition
+              </span>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  placeholder="e.g. Interstellar"
+                  value={simName}
+                  onChange={(e) => setSimName(e.target.value)}
+                  className="flex-1 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-gold-500/40"
+                />
+                <select
+                  value={simType}
+                  onChange={(e) => setSimType(e.target.value)}
+                  className="bg-black/60 border border-white/10 rounded-lg px-2 py-1.5 text-[10px] text-zinc-300 font-mono focus:outline-none cursor-pointer"
+                >
+                  <option value="movie">movie</option>
+                  <option value="music">music</option>
+                  <option value="anime">anime</option>
+                </select>
+              </div>
+              <button
+                onClick={() => {
+                  if (simName.trim()) {
+                    simulateAddition(simName.trim(), simType);
+                    setSimName("");
+                  }
+                }}
+                disabled={!simName.trim() || counterfactualLoading}
+                className="w-full py-1.5 rounded-lg bg-gold-500/20 border border-gold-500/30 hover:bg-gold-500 hover:text-black text-gold-300 text-xs font-medium transition-all disabled:opacity-40 cursor-pointer flex items-center justify-center gap-1"
+              >
+                <span>Run Addition Simulation</span>
+              </button>
             </div>
           </div>
         )}

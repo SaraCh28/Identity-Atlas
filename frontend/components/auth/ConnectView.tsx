@@ -55,13 +55,12 @@ export function ConnectView() {
   const handleApplyPresetProfile = async (type: "cyberpunk" | "indie" | "fantasy") => {
     setGenerating(true);
     try {
+      // Apply preset to store then immediately generate — no setTimeout race
       await loadPresetProfile(type);
-      // Give store a millisecond to apply, then generate
-      setTimeout(async () => {
-        await generateAtlas();
-        setGenerating(false);
-      }, 100);
+      await generateAtlas();
     } catch (err) {
+      console.error("Preset generation error:", err);
+    } finally {
       setGenerating(false);
     }
   };
@@ -69,23 +68,21 @@ export function ConnectView() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    // Parse artists input
+    // Parse artists input — generateAtlas auto-fills default preset if empty
     const parsedArtists = artistInput
       .split(",")
       .map((a) => a.trim())
       .filter((a) => a.length > 0);
 
-    if (parsedArtists.length === 0 && !anilistUsername.trim() && !letterboxdUsername.trim()) {
-      alert("Please provide at least one connection input (Spotify, AniList, or Letterboxd) to map.");
-      return;
+    if (parsedArtists.length > 0) {
+      setSpotifyArtists(parsedArtists);
     }
 
-    setSpotifyArtists(parsedArtists);
     setGenerating(true);
     try {
       await generateAtlas();
     } catch (err) {
-      // Error handled by store
+      console.error("Generation error:", err);
     } finally {
       setGenerating(false);
     }

@@ -619,4 +619,5 @@ export const useAtlasStore = create<AtlasStore>((set, get) => ({
     counterfactualDelta: null,
     showCounterfactual: false,
   }),
-});
+}));
+

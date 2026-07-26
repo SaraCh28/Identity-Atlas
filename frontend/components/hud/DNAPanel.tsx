@@ -71,7 +71,7 @@ export function DNAPanel() {
     const y = cy + (rMax + labelOffset) * Math.sin(angle);
     
     // Adjust text alignment based on position
-    let textAnchor = "middle";
+    let textAnchor: "start" | "middle" | "end" = "middle";
     if (Math.cos(angle) > 0.1) textAnchor = "start";
     else if (Math.cos(angle) < -0.1) textAnchor = "end";
 

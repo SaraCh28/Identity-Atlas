@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Header
 from typing import Optional
+from datetime import datetime
 from sqlalchemy.orm import Session
-from ..db import get_db, Interest, AtlasResult, User
+from ..db import get_db, Interest, AtlasResult, User, AtlasSnapshot
 from .auth import get_current_user
 from ..ml.pipeline import run_ml_pipeline
 from ..ml.insights import generate_insights
@@ -62,6 +63,18 @@ def generate_atlas(
         )
         
         db.add(atlas_result)
+        
+        # 6. Save a persistent snapshot in the timeline
+        label = datetime.utcnow().strftime("%B %Y - %H:%M")
+        snapshot = AtlasSnapshot(
+            user_id=current_user.id,
+            label=label,
+            interests_snapshot=interests_list,
+            clusters_snapshot=enriched_clusters,
+            user_embedding=pipeline_results["user_embedding"]
+        )
+        db.add(snapshot)
+        
         db.commit()
         db.refresh(atlas_result)
         
